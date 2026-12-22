@@ -1,10 +1,14 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12, <4.0"
 resolution-markers = [
     "python_full_version >= '3.14'",
     "python_full_version < '3.14'",
 ]
+
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P14D"
 
 [[package]]
 name = "aioboto3"
@@ -480,8 +484,9 @@ wheels = [
 
 [[package]]
 name = "botspot"
-version = "0.10.41"
+version = "0.10.42"
 source = { editable = "." }
+default-groups = ["dev", "docs", "extras", "test"]
 dependencies = [
     { name = "aiogram" },
     { name = "loguru" },
