@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from aiogram import Dispatcher
+from aiogram.enums import ChatType
 from aiogram.filters import Command
 from aiogram.types import Message
 from pydantic_settings import BaseSettings
@@ -14,10 +15,7 @@ logger = get_logger()
 class BotInfoSettings(BaseSettings):
     enabled: bool = True
     hide_command: bool = False  # hide command from bot command menu
-    show_detailed_settings: bool = True
-
-    # todo: admin_only (only show to admins)
-    #  admin usernames / ids
+    show_detailed_settings: bool = True  # Only shown to admins in private chats.
 
     class Config:
         env_prefix = "BOTSPOT_BOT_INFO_"
@@ -34,6 +32,7 @@ async def bot_info_handler(message: Message):
     """Show bot information and settings"""
     import botspot
     from botspot.core.dependency_manager import get_dependency_manager
+    from botspot.utils.user_ops import is_admin
 
     deps = get_dependency_manager()
     settings = deps.botspot_settings
@@ -60,8 +59,13 @@ async def bot_info_handler(message: Message):
             status = "✅" if component_settings.enabled else "❌"
             response.append(f"{status} {field}")
 
-    if settings.bot_info.show_detailed_settings:
-        # model dump
+    user = message.from_user
+    if (
+        settings.bot_info.show_detailed_settings
+        and message.chat.type == ChatType.PRIVATE
+        and user is not None
+        and is_admin(user)
+    ):
         response.append("\n📊 Detailed Settings:")
         response.append(settings.model_dump_json(indent=2))
 
