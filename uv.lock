@@ -522,7 +522,7 @@ wheels = [
 
 [[package]]
 name = "botspot"
-version = "0.10.42"
+version = "0.10.43"
 source = { editable = "." }
 default-groups = ["dev", "docs", "extras", "test"]
 dependencies = [

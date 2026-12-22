@@ -61,11 +61,26 @@ async def test_bot_info_reports_version_and_components():
 
 
 @pytest.mark.asyncio
-async def test_bot_info_detailed_settings():
-    client = BotClient(bot_info={"enabled": True, "show_detailed_settings": True})
-    joined = "\n".join(client.texts(await client.send("/bot_info")))
-    assert "Detailed Settings:" in joined
-    assert '"enabled"' in joined
+@pytest.mark.parametrize(
+    ("username", "chat_type", "show_detailed_settings", "expect_settings"),
+    [
+        pytest.param("admin", "private", True, True, id="admin-private"),
+        pytest.param("tester", "private", True, False, id="non-admin-private"),
+        pytest.param("admin", "supergroup", True, False, id="admin-supergroup"),
+        pytest.param("admin", "private", False, False, id="settings-disabled"),
+    ],
+)
+async def test_bot_info_detailed_settings(username, chat_type, show_detailed_settings, expect_settings):
+    client = BotClient(
+        admins_str="@admin",
+        bot_info={"enabled": True, "show_detailed_settings": show_detailed_settings},
+    )
+    chat_id = -1001234567890 if chat_type == "supergroup" else 1001
+    out = await client.send("/bot_info", username=username, chat_type=chat_type, chat_id=chat_id)
+    joined = "\n".join(client.texts(out))
+    assert "Enabled Components:" in joined
+    assert ("Detailed Settings:" in joined) is expect_settings
+    assert ('"enabled"' in joined) is expect_settings
 
 
 @pytest.mark.asyncio
