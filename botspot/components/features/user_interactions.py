@@ -1,9 +1,9 @@
 import asyncio
 from datetime import datetime
-from typing import Dict, List, Optional, Union
+from typing import Any, Awaitable, Dict, List, Optional, Union
 
 from aiogram import Bot, F, types
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InaccessibleMessage, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -80,6 +80,14 @@ class UserInputManager:
 input_manager = UserInputManager()
 
 
+async def _tidy_question(action: Awaitable[Any]) -> None:
+    """Edit or delete a question message. A failure never costs the user's answer."""
+    try:
+        await action
+    except TelegramAPIError as e:
+        logger.warning(f"Could not update the question message: {type(e).__name__}")
+
+
 async def _ask_user_base(
     chat_id: int,
     question: str,
@@ -133,12 +141,12 @@ async def _ask_user_base(
         await asyncio.wait_for(request.event.wait(), timeout=timeout)
         if cleanup:
             # Delete both the question and the answer
-            await sent_message.delete()
+            await _tidy_question(sent_message.delete())
             if request.raw_response:
-                await request.raw_response.delete()
+                await _tidy_question(request.raw_response.delete())
         elif sent_message.reply_markup:
             # Remove buttons after getting response
-            await sent_message.edit_text(text=sent_message.text, reply_markup=None)
+            await _tidy_question(sent_message.edit_text(text=sent_message.text, reply_markup=None))
         return (
             request.raw_response
             if (return_raw and (request.raw_response is not None))
@@ -152,7 +160,7 @@ async def _ask_user_base(
                 )
             else:
                 question += "\n\n" + t("user_interactions.timeout")
-            await sent_message.edit_text(question)
+            await _tidy_question(sent_message.edit_text(question))
         return default_choice  # None if no default choice
     finally:
         input_manager.remove_request(chat_id, handler_id)

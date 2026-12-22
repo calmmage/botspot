@@ -4,8 +4,10 @@ import asyncio
 
 import pytest
 from aiogram import Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
+from aiogram.methods import EditMessageText
 from aiogram.types import Message
 
 from botspot.components.features.user_interactions import (
@@ -123,3 +125,46 @@ async def test_ask_user_confirmation_yes_via_callback():
     await client.callback("choice_yes", message_text="Are you sure?")
     await task
     assert any(t == "yes" for t in client.texts())
+
+
+@pytest.mark.asyncio
+async def test_answer_survives_when_the_question_message_cannot_be_edited():
+    router = _router()
+
+    @router.message(Command("choose"))
+    async def choose(message: Message, state: FSMContext):
+        pick = await ask_user_choice(message.chat.id, "Pick one", ["red", "blue"], state, timeout=2)
+        await message.answer(f"picked {pick}")
+
+    client = BotClient(router, ask_user={"enabled": True})
+    edit = EditMessageText(chat_id=DEFAULT_CHAT_ID, message_id=1, text="Pick one")
+    client.session.fail(
+        "editMessageText", TelegramBadRequest(method=edit, message="message to edit not found")
+    )
+    task = asyncio.create_task(client.send("/choose"))
+    for _ in range(50):
+        if any("Pick one" in t for t in client.texts()):
+            break
+        await asyncio.sleep(0.02)
+    await client.callback("choice_blue", message_text="Pick one")
+    await task
+    assert "picked blue" in client.texts()
+    assert not input_manager._pending_requests
+
+
+@pytest.mark.asyncio
+async def test_default_choice_survives_when_the_timeout_note_cannot_be_shown():
+    router = _router()
+
+    @router.message(Command("choose"))
+    async def choose(message: Message, state: FSMContext):
+        pick = await ask_user_choice(message.chat.id, "Pick", ["red", "blue"], state, timeout=0.05)
+        await message.answer(f"picked {pick}")
+
+    client = BotClient(router, ask_user={"enabled": True})
+    edit = EditMessageText(chat_id=DEFAULT_CHAT_ID, message_id=1, text="Pick")
+    client.session.fail(
+        "editMessageText", TelegramBadRequest(method=edit, message="message can't be edited")
+    )
+    await client.send("/choose")
+    assert "picked red" in client.texts()

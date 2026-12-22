@@ -25,6 +25,7 @@ from aiogram.types import (
     Chat,
     ChatMemberMember,
     ChatMemberOwner,
+    InlineKeyboardMarkup,
     Message,
     MessageId,
     Update,
@@ -266,12 +267,14 @@ class MockedSession(BaseSession):
             cid = int(chat_id)
         except (TypeError, ValueError):
             cid = DEFAULT_CHAT_ID
+        markup = getattr(method, "reply_markup", None)
         return Message(
             message_id=self._next_id(),
             date=datetime.now(timezone.utc),
             chat=Chat(id=cid, type="private"),
             from_user=BOT_USER,
             text=getattr(method, "text", None),
+            reply_markup=markup if isinstance(markup, InlineKeyboardMarkup) else None,
         )
 
     async def stream_content(
