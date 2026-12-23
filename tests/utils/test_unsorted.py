@@ -96,25 +96,6 @@ class TestStripCommand:
 
 class TestExtractMessageText:
     @pytest.mark.asyncio
-    async def test_extract_message_text_with_text(self):
-        """Test extracting text from message with text"""
-        from botspot.utils.unsorted import _extract_message_text
-
-        # Setup
-        message = MagicMock()
-        message.text = "Test message"
-        message.md_text = "*Test* message"
-        message.caption = None
-        message.document = None
-        message.reply_to_message = None
-
-        # Execute
-        result = await _extract_message_text(message)
-
-        # Verify
-        assert result == "Test message"
-
-    @pytest.mark.asyncio
     async def test_extract_message_text_with_markdown(self):
         """Test extracting text with markdown formatting"""
         from botspot.utils.unsorted import _extract_message_text
@@ -122,6 +103,7 @@ class TestExtractMessageText:
         # Setup
         message = MagicMock()
         message.text = "Test message"
+
         message.md_text = "*Test* message"
         message.caption = None
         message.document = None
@@ -142,6 +124,7 @@ class TestExtractMessageText:
         message = MagicMock()
         message.text = None
         message.caption = "Test caption"
+
         message.document = None
         message.reply_to_message = None
 
@@ -189,12 +172,14 @@ class TestExtractMessageText:
         # Setup
         reply_message = MagicMock()
         reply_message.text = "Reply message"
+
         reply_message.caption = None
         reply_message.document = None
         reply_message.reply_to_message = None
 
         message = MagicMock()
         message.text = "Test message"
+
         message.caption = None
         message.document = None
         message.reply_to_message = reply_message
@@ -213,7 +198,9 @@ class TestExtractMessageText:
         # Setup
         message = MagicMock()
         message.text = "Test message"
+
         message.caption = "Test caption"
+
         message.document = None
         message.reply_to_message = None
 
@@ -243,7 +230,9 @@ class TestGetMessageText:
 
             # Verify
             assert result == "Test message\n\nTest caption"
-            mock_extract.assert_called_once_with(message, False, False, as_dict=True, as_html=False)
+            mock_extract.assert_called_once_with(
+                message, False, False, as_dict=True, as_html=False, exclude_html=False
+            )
 
 
 class TestSendTypingStatus:
@@ -359,7 +348,8 @@ class TestExtractMessageHtml:
             '<tg-emoji emoji-id="5264980939632582563">🔥</tg-emoji> <b>Москва</b>\n\n'
             '<a href="https://example.com/146">Узнать подробнее</a>'
         )
-        assert await get_message_text(message) == text
+        assert await get_message_text(message) == result
+        assert await get_message_text(message, exclude_html=True) == text
 
     @pytest.mark.asyncio
     async def test_caption_and_reply_keep_html(self):

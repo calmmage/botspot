@@ -32,12 +32,7 @@ from botspot.components.new import (
     s3_storage,
     subscription_manager,
 )
-from botspot.components.qol import (
-    bot_commands_menu,
-    bot_info,
-    print_bot_url,
-    telegram_custom_emojis,
-)
+from botspot.components.qol import bot_commands_menu, bot_info, print_bot_url, telegram_custom_emojis
 from botspot.core.botspot_settings import BotspotSettings
 from botspot.core.dependency_manager import DependencyManager
 from botspot.utils.internal import Singleton

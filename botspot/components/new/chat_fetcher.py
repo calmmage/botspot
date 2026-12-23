@@ -378,7 +378,7 @@ def initialize(settings: ChatFetcherSettings) -> ChatFetcher:
     except ImportError:
         logger.error("Telethon is not installed. Please install it to use ChatFetcher component.")
         raise ImportError(
-            "Telethon is not installed. Please install it with 'poetry add telethon' or 'pip install telethon' to use ChatFetcher component."
+            "Telethon is not installed. Please install it with 'uv add telethon' or 'pip install telethon' to use ChatFetcher component."
         )
 
     # Check telethon manager enabled

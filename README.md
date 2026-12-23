@@ -84,6 +84,11 @@ uv run ruff check botspot
 
 GPL-3.0 — see [LICENSE](LICENSE). Vulnerabilities: [SECURITY.md](SECURITY.md).
 
+## Friends and cards
+
+- `botspot.utils.is_friend(user)` checks your `friends` setting and the access control list.
+- `send_rich_safe` and the `ask_user` questions send plain Telegram HTML with an inline keyboard. When a `tg_kit` package is installed, they use its cards.
+
 ### Persistent observability and owner dashboard
 
 Observability is enabled by default when a Bot and Mongo database are configured.

@@ -9,6 +9,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import BufferedInputFile, Chat, Message, User
 from loguru import logger
 
+from botspot.utils.html_chunks import split_telegram_html
 from botspot.utils.text_utils import MAX_TELEGRAM_MESSAGE_LENGTH, escape_md, split_long_message
 
 if TYPE_CHECKING:
@@ -40,39 +41,6 @@ class SendSafeSettings(BaseSettings):
         env_file = ".env"
         env_file_encoding = "utf-8"
         extra = "ignore"
-
-
-async def _send_with_parse_mode_fallback(
-    bot: Bot,
-    chat_id: Union[int, str],
-    text: str,
-    parse_mode: Optional[str] = None,
-    **kwargs,
-) -> Message:
-    """
-    Send message with parse mode fallback to plain text if formatting fails.
-
-    Args:
-        bot: Bot instance
-        chat_id: Chat ID
-        text: Text to send
-        parse_mode: Parse mode to use (if None, uses bot's default)
-        **kwargs: Additional arguments for send_message
-
-    Returns:
-        Sent message
-    """
-    try:
-        if parse_mode is None:
-            # if parse_mode is None, send message without parse mode - uses default parse mode of the bot
-            return await bot.send_message(chat_id, text, **kwargs)
-        else:
-            # if parse_mode is specified, send message with specified parse mode
-            return await bot.send_message(chat_id, text, parse_mode=parse_mode, **kwargs)
-    except Exception:
-        # Fallback to plain text if formatting fails
-        logger.warning(f"Failed to send message {text} with parse mode, falling back to plain text")
-        return await bot.send_message(chat_id, text, parse_mode=None, **kwargs)
 
 
 async def _handle_message_input(
@@ -161,13 +129,13 @@ async def _send_long_message_as_file(
 
     # Send preview if configured
     if settings.send_preview_for_long_messages:
-        preview = text[: settings.preview_cutoff]
+        preview = (split_telegram_html(text, settings.preview_cutoff)[0] if parse_mode == ParseMode.HTML
+                   else text[:settings.preview_cutoff])
         preview_text = f"Message is too long, sending as file {filename}\nPreview:\n{preview}..."
-        await _send_with_parse_mode_fallback(
-            bot,
+        await bot.send_message(
             chat_id,
             preview_text,
-            parse_mode=parse_mode or settings.parse_mode,
+            parse_mode=parse_mode,
             **kwargs,
         )
 
@@ -200,12 +168,13 @@ async def _send_split_messages(
         Last sent message
     """
     messages = []
-    for chunk in split_long_message(text):
-        msg = await _send_with_parse_mode_fallback(
-            bot,
+    chunks = (split_telegram_html(text, MAX_TELEGRAM_MESSAGE_LENGTH)
+              if parse_mode == ParseMode.HTML else split_long_message(text))
+    for chunk in chunks:
+        msg = await bot.send_message(
             chat_id,
             chunk,
-            parse_mode=parse_mode or settings.parse_mode,
+            parse_mode=parse_mode,
             reply_to_message_id=reply_to_message_id,
             **kwargs,
         )
@@ -277,6 +246,7 @@ async def send_safe(
     parse_mode: Optional[str] = None,
     cleanup: Optional[bool] = None,
     cleanup_timeout: Optional[int] = None,
+    exclude_html: bool = False,
     **kwargs,
 ):
     """
@@ -302,6 +272,7 @@ async def send_safe(
 
     bot = deps.bot
     settings = deps.botspot_settings.send_safe
+    parse_mode = None if exclude_html else (parse_mode or settings.parse_mode or ParseMode.HTML)
 
     # Handle Message object input and convert chat_id
     chat_id, input_reply_id = await _handle_message_input(chat_id)
@@ -309,7 +280,7 @@ async def send_safe(
 
     if not settings.enabled:
         return await bot.send_message(
-            chat_id, text, reply_to_message_id=reply_to_message_id, **kwargs
+            chat_id, text, parse_mode=parse_mode, reply_to_message_id=reply_to_message_id, **kwargs
         )
 
     # Prepare text
@@ -335,11 +306,10 @@ async def send_safe(
             )
         else:
             # Send as regular message
-            sent_message = await _send_with_parse_mode_fallback(
-                bot,
+            sent_message = await bot.send_message(
                 chat_id,
                 text,
-                parse_mode=parse_mode or settings.parse_mode,
+                parse_mode=parse_mode,
                 reply_to_message_id=reply_to_message_id,
                 **kwargs,
             )
@@ -361,6 +331,7 @@ async def reply_safe(
     parse_mode: Optional[str] = None,
     cleanup: Optional[bool] = None,
     cleanup_timeout: Optional[int] = None,
+    exclude_html: bool = False,
     **kwargs: Any,
 ) -> Message:
     """Reply to a message with safe sending"""
@@ -373,6 +344,7 @@ async def reply_safe(
         escape_markdown=escape_markdown,
         wrap=wrap,
         parse_mode=parse_mode,
+        exclude_html=exclude_html,
         cleanup=cleanup,
         cleanup_timeout=cleanup_timeout,
         **kwargs,
@@ -390,6 +362,7 @@ async def answer_safe(
     parse_mode: Optional[str] = None,
     cleanup: Optional[bool] = None,
     cleanup_timeout: Optional[int] = None,
+    exclude_html: bool = False,
     **kwargs: Any,
 ) -> Message:
     """Answer to a message with safe sending"""
@@ -401,6 +374,7 @@ async def answer_safe(
         escape_markdown=escape_markdown,
         wrap=wrap,
         parse_mode=parse_mode,
+        exclude_html=exclude_html,
         cleanup=cleanup,
         cleanup_timeout=cleanup_timeout,
         **kwargs,
@@ -457,3 +431,7 @@ if __name__ == "__main__":
             )
         )
     )
+
+
+from botspot.utils.rich_safe import edit_rich_safe, mark_done_safe, send_rich_safe  # noqa: E402, F401
+from botspot.utils.video_safe import edit_video_safe, send_video_safe  # noqa: E402, F401

@@ -1,10 +1,11 @@
+from html import escape
 from io import BytesIO
 from typing import BinaryIO, Dict, List, Optional, Union
 
+from aiogram.utils.text_decorations import html_decoration
 from aiogram.enums import ChatAction
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Audio, Document, Message, PhotoSize, Video, VideoNote, Voice
-from aiogram.utils.text_decorations import html_decoration
 from botspot.utils.user_ops import UserLike
 from loguru import logger
 
@@ -59,19 +60,20 @@ async def send_typing_status(message: Message, action: str = "typing"):
 
 
 async def get_message_text(
-    message: Message, as_markdown=False, include_reply=False, as_html=False
+    message: Message, as_markdown=False, include_reply=False, as_html=False, *, exclude_html=False
 ) -> str:
     """
     Extract text from the message - including text, caption, voice messages, and text files
     :param message: aiogram Message object
     :param as_markdown: extract text with markdown formatting
     :param include_reply: include text from the message this message is replying to
-    :param as_html: extract text and caption as Telegram HTML: bold, links, quotes,
-        custom emoji (<tg-emoji emoji-id="...">) and the rest of the entities
+    :param as_html: Telegram HTML even with as_markdown: bold, links, quotes, custom emoji
+        (<tg-emoji emoji-id="...">) and the rest of the entities. HTML is already the default
+    :param exclude_html: plain text without any formatting
     :return: extracted text concatenated from all sources
     """
     result = await _extract_message_text(
-        message, as_markdown, include_reply, as_dict=True, as_html=as_html
+        message, as_markdown, include_reply, as_dict=True, as_html=as_html, exclude_html=exclude_html
     )
     # todo: if context_builder component enabled - augment with context from middleware
     return "\n\n".join(result.values())
@@ -83,26 +85,18 @@ async def _extract_message_text(
     include_reply=False,
     as_dict=False,  # todo: change default to True
     as_html=False,
+    *, exclude_html=False,
 ) -> Union[Dict, str]:
     result = {}
-    # option 1: message text
-    if message.text:
-        if as_html:
-            result["text"] = html_decoration.unparse(message.text, message.entities or [])
-        elif as_markdown:
-            result["text"] = message.md_text
-        else:
-            result["text"] = message.text
-    # option 2: caption
-    if message.caption:
-        if as_html:
-            result["caption"] = html_decoration.unparse(
-                message.caption, message.caption_entities or []
-            )
-        else:
-            if as_markdown:
-                logger.warning("Markdown captions are not supported yet")
-            result["caption"] = message.caption
+    for key, entities in (("text", message.entities), ("caption", message.caption_entities)):
+        value = getattr(message, key)
+        if value:
+            if exclude_html:
+                result[key] = value
+            elif as_markdown and not as_html:
+                result[key] = message.md_text
+            else:
+                result[key] = html_decoration.unparse(value, entities or [])
 
     # option 3: voice/video message
     # if message.voice or message.audio:
@@ -117,7 +111,7 @@ async def _extract_message_text(
         logger.info(f"Received text file: {message.document.file_name}")
         file = await deps.bot.download(message.document.file_id)
         content = file.read().decode("utf-8")
-        result["document"] = f"\n\n{content}"
+        result["document"] = "\n\n" + (content if exclude_html or as_markdown else escape(content, quote=False))
     # todo: accept video messages?
     # if message.document:
 
@@ -126,6 +120,7 @@ async def _extract_message_text(
         reply_text = await _extract_message_text(
             message.reply_to_message,
             as_markdown=as_markdown,
+            exclude_html=exclude_html,
             include_reply=False,
             as_dict=False,
             as_html=as_html,

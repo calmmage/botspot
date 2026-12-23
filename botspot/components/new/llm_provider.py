@@ -931,7 +931,7 @@ def initialize(settings: LLMProviderSettings) -> Optional[LLMProvider]:
             "litellm is not installed. Please install it to use the LLM Provider component."
         )
         raise ImportError(
-            "litellm is not installed. Run 'poetry add litellm' or 'pip install litellm'"
+            "litellm is not installed. Run 'uv add litellm' or 'pip install litellm'"
         )
     # Check for API keys
     if not settings.skip_import_check:

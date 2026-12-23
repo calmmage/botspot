@@ -25,16 +25,16 @@ This example demonstrates how to use the Chat Binder component to bind chats to 
 TELEGRAM_BOT_TOKEN=your_bot_token_here
 ```
 
-2. Install dependencies using Poetry:
+2. Install dependencies using uv:
 
 ```
-poetry install
+uv sync
 ```
 
 3. Run the bot:
 
 ```
-poetry run python examples/components_examples/chat_binder_demo/bot.py
+uv run python examples/components_examples/chat_binder_demo/bot.py
 ```
 
 ## Usage

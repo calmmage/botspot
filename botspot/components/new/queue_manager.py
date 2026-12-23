@@ -145,6 +145,22 @@ class Queue(Generic[T]):
         """Delete an item from the queue by its id."""
         await self.collection.delete_one({"_id": item_id})
 
+    async def update_data_if(
+        self, item_id: Any, *, user_id: int, expected_data: str, data: str
+    ) -> bool:
+        """Replace data only on the exact owner's unchanged row; never insert.
+
+        Callers must read back after an uncertain write. Even single-user queues
+        require an explicit owner for this opt-in operation.
+        """
+        if item_id is None or user_id <= 0:
+            raise ValueError("An existing item id and positive user_id are required")
+        result = await self.collection.update_one(
+            {"_id": item_id, "user_id": user_id, "data": expected_data},
+            {"$set": {"data": data}},
+        )
+        return result.matched_count == 1
+
     async def mark_done(self, item_id: Any):
         """Mark an item as done. Only if use_done is enabled."""
         assert self.use_done, "mark_done requires use_done to be enabled."

@@ -247,6 +247,11 @@ def is_admin(user: UserLike) -> bool:
 
 
 def is_friend(user: UserLike) -> bool:
+    from botspot.utils._addons import is_local_friend
+
+    if not isinstance(user, str) and is_local_friend(to_user_record(user).user_id):
+        return True
+
     from botspot.core.dependency_manager import get_dependency_manager
 
     deps = get_dependency_manager()

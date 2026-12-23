@@ -1,1 +1,1 @@
-poetry run pytest ./test_extract_file_name.py
+uv run pytest ./test_extract_file_name.py

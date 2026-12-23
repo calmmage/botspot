@@ -48,7 +48,7 @@ class S3StorageProvider:
                         "aioboto3 is not installed. Please install it to use the S3 Storage component."
                     )
                     raise ImportError(
-                        "aioboto3 is not installed. Run 'poetry add aioboto3' or 'pip install aioboto3'"
+                        "aioboto3 is not installed. Run 'uv add aioboto3' or 'pip install aioboto3'"
                     )
                 raise e
         return self._client
@@ -107,7 +107,7 @@ def initialize(settings: S3StorageSettings) -> Optional[S3StorageProvider]:
                 "aioboto3 is not installed. Please install it to use the S3 Storage component."
             )
             raise ImportError(
-                "aioboto3 is not installed. Run 'poetry add aioboto3' or 'pip install aioboto3'"
+                "aioboto3 is not installed. Run 'uv add aioboto3' or 'pip install aioboto3'"
             )
 
     logger.info("Initializing S3 Storage component")

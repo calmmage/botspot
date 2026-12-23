@@ -94,7 +94,7 @@ async def test_long_message_preview_then_file():
 
 
 @pytest.mark.asyncio
-async def test_parse_mode_fallback():
+async def test_html_parse_error_is_reported_once():
     client = BotClient()
     calls = {"n": 0}
     original = client.session.make_request
@@ -108,6 +108,22 @@ async def test_parse_mode_fallback():
         return await original(bot, method, timeout)
 
     client.session.make_request = flaky  # type: ignore[method-assign]
-    await send_safe(DEFAULT_CHAT_ID, "<b>broken", parse_mode="HTML")
-    assert calls["n"] == 2
+    with pytest.raises(TelegramBadRequest):
+        await send_safe(DEFAULT_CHAT_ID, "<b>broken", parse_mode="HTML")
+    assert calls["n"] == 1
     assert client.session.by_method("sendMessage")[-1].text == "<b>broken"
+
+
+def test_custom_emoji_moves_whole_to_next_html_chunk():
+    from botspot.utils.html_chunks import split_telegram_html
+    emoji = '<tg-emoji emoji-id="5274096818739781814">🧑‍💻</tg-emoji>'
+    assert split_telegram_html("<b>12345" + emoji + "</b>", 5) == ["<b>12345</b>", "<b>" + emoji + "</b>"]
+
+
+@pytest.mark.asyncio
+async def test_plain_only_with_explicit_opt_out():
+    client = BotClient()
+    await send_safe(DEFAULT_CHAT_ID, "<b>literal</b>", exclude_html=True)
+    sent = client.session.by_method("sendMessage")
+    assert sent[-1].text == "<b>literal</b>"
+    assert sent[-1].parse_mode is None
