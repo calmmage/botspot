@@ -1,6 +1,6 @@
 [project]
 name = "botspot"
-version = "0.10.46"
+version = "0.10.47"
 description = ""
 readme = "README.md"
 authors = [
@@ -22,7 +22,7 @@ dependencies = [
 extras = [
     "apscheduler<4.0.0,>=3.10.4",
     "pymongo>=4.9",
-    "litellm<2.0,>=1.63",
+    "litellm<2.0,>=1.95.0",
     "telethon<2.0.0,>=1.38.1",
     "aioboto3<15.0.0,>=14.1.0",
     "mistune<4.0.0,>=3.1.3",
